@@ -1,6 +1,11 @@
 // Vercel serverless relay: keeps your Gemini key on the server so visitors need none.
 // Set GEMINI_API_KEY in Vercel > Project > Settings > Environment Variables.
-const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
+const MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash"
+];
 
 module.exports = async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
