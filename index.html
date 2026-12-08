@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge: messy input in, verified action out</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#f1efe9;--mute:#8d8d8d;--line:#2a2a2a;--card:#0a0a0a;--ac:#d9c8a0;--crit:#ff5d73;--high:#ffb547;--mod:#5aa9ff;--low:#3ddc97}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#000;color:var(--fg);font:300 17px/1.6 Jost,system-ui,sans-serif}
+h1,h2,h3{font-weight:300;margin:0;line-height:1.05}
+b{font-weight:500}
+nav{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:22px 6vw;background:linear-gradient(#000c,#0000);font-size:20px;letter-spacing:.02em}
+nav a{color:var(--fg);text-decoration:none;font-size:15px;border:1px solid var(--line);border-radius:99px;padding:6px 16px}
+nav a:hover{border-color:var(--fg)}
+.hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:130px 6vw 110px;position:relative;overflow:hidden}
+.hero h1{font-size:clamp(46px,9vw,136px);letter-spacing:-.035em;max-width:11ch;position:relative;z-index:1}
+.lead{font-size:clamp(20px,2.4vw,30px);margin:30px 0 10px;position:relative;z-index:1}
+.hero .d{max-width:50ch;color:var(--mute);position:relative;z-index:1;margin:0}
+.sky{position:absolute;right:0;bottom:0;width:min(62vw,820px);height:78%;opacity:.55}
+.scroll{position:absolute;left:6vw;bottom:30px;font-size:13px;color:var(--mute);line-height:1.4}
+.scroll::after{content:"";display:block;width:1px;height:46px;background:linear-gradient(var(--fg),transparent);margin-top:10px;animation:drop 2.2s ease-in-out infinite}
+@keyframes drop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.sec{padding:110px 6vw;border-top:1px solid var(--line)}
+.sec h2{font-size:clamp(34px,5.5vw,72px);letter-spacing:-.025em;margin-bottom:24px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6vw;align-items:start}
+.two p{color:var(--mute);max-width:46ch;margin:0}
+.dist{list-style:none;padding:0;margin:0}
+.dist li{padding:18px 0;border-bottom:1px solid var(--line);font-size:clamp(20px,2.2vw,28px)}
+.dist small{display:block;color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start;margin-top:40px}
+@media(max-width:860px){.two,.grid{grid-template-columns:1fr}.sky{opacity:.3}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:24px}
+.card h2{font-size:26px;margin:0 0 4px}
+.sub{color:var(--mute);font-size:15px;margin:0 0 14px}
+textarea{width:100%;min-height:230px;resize:vertical;border:1px solid var(--line);border-radius:4px;background:#000;color:var(--fg);font:inherit;padding:14px}
+button,select,input[type=password]{font:inherit;border-radius:99px;border:1px solid var(--line);background:#000;color:var(--fg);padding:9px 18px;cursor:pointer}
+button:hover,select:hover{border-color:var(--fg)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.chip{font-size:14px;padding:5px 14px}
+.primary{background:var(--fg);color:#000;border-color:var(--fg);font-weight:500;padding:11px 26px}
+.primary:hover{background:var(--ac);border-color:var(--ac)}
+.primary:disabled{opacity:.5;cursor:wait}
+.rec.on{background:var(--crit);border-color:var(--crit);color:#fff}
+input[type=password]{flex:1;min-width:150px;cursor:text;border-radius:4px}
+#prev{max-height:110px;border-radius:4px;display:none;border:1px solid var(--line)}
+.note,.meta{font-size:14px;color:var(--mute);margin:0}
+.empty{border:1px dashed var(--line);border-radius:6px;padding:60px 24px;text-align:center;color:var(--mute)}
+.empty h2{color:var(--fg);font-size:24px;margin-bottom:8px}
+.sos{display:block;background:var(--crit);color:#fff;font-weight:500;text-align:center;text-decoration:none;padding:13px;border-radius:4px;margin-bottom:14px}
+.head{display:flex;gap:18px;align-items:center;margin-bottom:12px}
+.dot{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-weight:500;color:#000;font-size:13px;text-align:center;line-height:1.1}
+.s-critical{background:var(--crit)}.s-high{background:var(--high)}.s-moderate{background:var(--mod)}.s-low{background:var(--low)}
+.sum{font-size:19px;margin:0 0 4px}
+.block{margin-top:22px}
+.block>h3{font-size:15px;font-weight:500;color:var(--ac);margin-bottom:10px}
+ol.acts{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ol.acts li{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.acts input{width:20px;height:20px;margin-top:4px;accent-color:var(--ac)}
+ol.acts b{display:block}
+.flag{border-left:2px solid var(--crit);padding:4px 12px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.pill{font-size:12px;font-weight:500;border:1px solid currentColor;border-radius:99px;padding:0 9px}
+.c-high,.v-supported{color:var(--low)}.c-medium,.v-unclear{color:var(--high)}.c-low,.v-contradicted{color:var(--crit)}
+.verify{border:1px solid var(--ac);border-radius:6px;padding:16px}
+.verify h3{font-size:18px;font-weight:500;margin-bottom:4px}
+.chk{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.src a{color:var(--ac);word-break:break-word}
+.err{border:1px solid var(--crit);padding:14px;border-radius:6px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+.part{list-style:none;padding:0;margin:40px 0 0}
+.part li{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:20px;padding:22px 0;border-top:1px solid var(--line);align-items:baseline}
+.part span{color:var(--mute);font-size:15px}
+.part b{font-size:clamp(22px,3vw,38px);font-weight:300}
+footer{padding:90px 6vw 40px;border-top:1px solid var(--line)}
+footer h2{font-size:clamp(34px,5.5vw,72px);margin-bottom:30px}
+footer a{color:var(--fg)}
+footer p{color:var(--mute);font-size:14px;max-width:80ch}
+.js .rv{opacity:0;transform:translateY(28px);transition:opacity .9s ease,transform .9s ease}
+.js .rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}.scroll::after,.spin{animation:none}html{scroll-behavior:auto}}
+@media print{body{background:#fff;color:#000}nav,.hero,.sec:not(#tool),.left,footer,.noprint{display:none}.grid{display:block}.card{border:1px solid #999;background:#fff}}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);margin:14px 0}
+.agree input{width:18px;height:18px;margin-top:3px;accent-color:var(--ac);flex:none}
+.agree a,.hint a,.sec a{color:var(--ac)}
+.hint{margin:10px 0;font-size:15px;color:var(--mute)}
+.hint summary{cursor:pointer;color:var(--fg)}
+.hint ol,.terms ol{padding-left:22px;margin:10px 0}
+.hint li,.terms li{margin:8px 0}
+.terms ol{max-width:78ch;color:var(--mute)}
+.terms li b{color:var(--fg)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:36px}
+.steps div{border-top:1px solid var(--line);padding-top:16px;color:var(--mute)}
+.steps b{display:block;color:var(--fg);font-size:22px;margin-bottom:6px}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+#msg{min-height:1.4em}
+.now{border:1px solid var(--ac);border-radius:6px;padding:18px;margin:12px 0;background:#0e0d09}
+.now small{color:var(--ac);display:block}
+.now b{font-size:clamp(20px,2.6vw,28px);font-weight:400;display:block;margin:4px 0}
+.qa{text-decoration:none;color:var(--fg);border:1px solid var(--line);border-radius:99px;padding:8px 16px;display:inline-flex;align-items:center;min-height:44px;font-size:14px;background:#000;cursor:pointer;font-family:inherit}
+.qa:hover{border-color:var(--fg)}
+#jsonbox{background:#000;border:1px solid var(--line);border-radius:4px;padding:12px;overflow:auto;max-height:280px;font-size:12px;color:var(--mute)}
+.pipe{list-style:none;padding:0;margin:14px 0 0}
+.pipe li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+.pipe li.act{color:var(--fg)}
+.pipe li.act::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid var(--ac);border-top-color:transparent;border-radius:50%;margin-right:10px;animation:s .8s linear infinite}
+.pipe li.done{color:var(--low)}
+.pipe li.done::before{content:"\2713\00a0"}
+.h2s{cursor:pointer;font-weight:300;font-size:clamp(28px,4vw,52px);letter-spacing:-.02em;list-style:none}
+.h2s::-webkit-details-marker{display:none}
+button{min-height:44px}
+.chip{min-height:40px}
+@media(max-width:860px){.gorow{position:sticky;bottom:0;background:var(--card);padding:10px 0;margin:0;z-index:5}.gorow .primary{width:100%}}
+</style>
+</head>
+<body>
+<nav><span>Bridge</span><span><a href="#terms">Terms</a> <a href="#tool">Try it</a></span></nav>
+<header class="hero" style="min-height:0;padding:150px 6vw 24px">
+  <svg class="sky" viewBox="0 0 800 600" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f1efe9" stop-opacity=".9"/><stop offset="1" stop-color="#f1efe9" stop-opacity="0"/></linearGradient></defs><g stroke="url(#sg)" stroke-width="1.2"><path d="M80 600V380M150 600V300M230 600V420M320 600V200M330 600V220M410 600V340M500 600V120M510 600V140M520 600V160M600 600V280M690 600V360M770 600V240"/></g><path d="M0 600h800" stroke="#2a2a2a"/></svg>
+  <h1 style="font-size:clamp(38px,7vw,92px);max-width:16ch">Messy in. Verified action out.</h1>
+  <p class="lead"><b>Same chaos.</b> <b>Clearer next step.</b></p>
+</header>
+
+<section class="sec rv" id="tool" style="padding-top:8px;border-top:0">
+  <div class="grid" style="margin-top:12px">
+    <div class="card left">
+      <h2>What do you have?</h2>
+      <p class="sub">Any language. Typos and fragments are fine.</p>
+      <div class="row" id="samples"></div>
+      <textarea id="txt" placeholder="e.g. my dad 67 diabetic took his sugar pills but didn't eat, now sweating and confused, ambulance number not working..."></textarea>
+      <div class="row">
+        <button id="rec" class="rec" type="button">Speak</button>
+        <select id="lang" aria-label="Voice language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="bn-IN">Bengali</option><option value="ta-IN">Tamil</option><option value="en-US">English (US)</option></select>
+        <label class="chip" style="border:1px solid var(--line);border-radius:99px;cursor:pointer">Add photo<input id="img" type="file" accept="image/*" hidden></label>
+        <img id="prev" alt="Photo to analyse">
+      </div>
+      <details class="hint"><summary>Saved background: import past notes or chats</summary>
+        <p class="note">Add it once and Bridge uses it every time, so you never re-explain. Kept only in this browser; sent to Gemini with each plan.</p>
+        <textarea id="ctx" style="min-height:110px;margin-top:8px" placeholder="Medications, allergies, conditions, doctor summaries, family contacts, or a pasted chat..."></textarea>
+        <div class="row"><label class="chip" style="border:1px solid var(--line);border-radius:99px;cursor:pointer">Import file<input id="ctxfile" type="file" accept=".txt,.md,.json,.csv" hidden></label><button id="ctxclear" type="button" class="chip">Clear</button></div>
+        <label class="agree"><input type="checkbox" id="usectx" checked><span>Use saved background in plans</span></label>
+      </details>
+      <div class="row gorow">
+        <button id="go" class="primary" type="button">Build action plan</button>
+      </div>
+      <p id="msg" class="note" role="status"></p>
+      <p class="note">By pressing Build you accept the <a href="#terms">terms and conditions</a>. Bridge is not a substitute for emergency services or a doctor.</p>
+      <p class="note">Powered by Gemini. Nothing to set up: just describe the situation and press Build.</p>
+    </div>
+    <div id="out" aria-live="polite"><div class="empty"><h2>Your plan appears here</h2>Urgency, ranked steps, extracted facts, and a button to fact-check it against live sources.</div></div>
+  </div>
+</section>
+
+<section class="sec rv">
+  <div class="two">
+    <div><h2>Closer than a phone tree</h2><p>When something goes wrong, nobody writes clean reports. Bridge reads what people actually send: half-sentences, mixed languages, blurry photos, forwarded alerts.</p></div>
+    <ul class="dist"><li><small>Ready in seconds</small>Facts quoted from your own words</li><li>Steps ranked by urgency</li><li>Guidance checked against official sources</li></ul>
+  </div>
+</section>
+
+
+<section class="sec rv" id="who">
+  <h2>Built for people <b>in the moment</b></h2>
+  <div class="steps"><div><b>The ASHA worker</b>A village visit and a bundle of handwritten records, with no time to read them all. Bridge finds what matters.</div><div><b>The family at 2 am</b>A fall, a pile of old prescriptions, a phone that will not connect. Bridge says what to do first and what to tell the doctor.</div><div><b>The flood volunteer</b>Forwarded alerts and panicked voice notes in three languages become one ranked list.</div></div>
+</section>
+<section class="sec rv" id="tests">
+  <h2>Reliability <b>checks</b></h2>
+  <p class="note">Seven messy inputs, each with the urgency we expect. Run them live and see where Bridge agrees. Misses are shown, not hidden.</p>
+  <div class="row"><button id="runtests" class="primary" type="button">Run test suite</button><span id="testmsg" class="note" role="status"></span></div>
+  <table id="ttab"></table>
+</section>
+<section class="sec rv">
+  <h2>Partnering with <b>Google</b></h2>
+  <p class="note">The building blocks that make the experience seamless.</p>
+  <ul class="part">
+    <li><span>Understanding</span><b>Gemini 2.5 Flash</b></li>
+    <li><span>Verification</span><b>Google Search grounding</b></li>
+    <li><span>Voice</span><b>Web Speech API</b></li>
+    <li><span>Vision</span><b>Gemini multimodal input</b></li>
+    <li><span>Privacy</span><b>Runs in your browser</b></li>
+  </ul>
+</section>
+
+<section class="sec rv" id="how">
+  <h2>How it <b>works</b></h2>
+  <div class="steps"><div><b>1. Capture</b>Type, speak or add a photo. Any language, any mess.</div><div><b>2. Structure</b>Gemini pulls out the facts (with your own words as proof), rates urgency and ranks the steps.</div><div><b>3. Verify</b>Bridge automatically asks Google Search whether official sources agree with each step, and shows the links.</div></div>
+</section>
+<section class="sec rv terms" id="terms">
+  <details id="termsd"><summary class="h2s">Terms, conditions and <b>privacy</b></summary>
+  <ol>
+    <li><b>Not emergency, medical or legal advice.</b> Bridge is a decision-support prototype. In an emergency call your local number first (India: 112, ambulance 102 or 108).</li>
+    <li><b>AI can be wrong.</b> It may misread, leave things out or state something false. The Google Search check helps but can miss things. Confirm with a doctor, responder or official before acting.</li>
+    <li><b>You stay in charge.</b> You decide and act. To the extent the law allows, the creators accept no liability for outcomes of using this tool.</li>
+    <li><b>Your data.</b> Your text, photos, audio and any saved background go from your browser, through this site's relay, to Google's Gemini API. Bridge stores nothing. Google's Gemini API terms and privacy policy apply, and on the free tier Google may use submitted content to improve its products. Do not enter other people's sensitive details without their consent.</li>
+    <li><b>Saved background.</b> If you save background notes, they are kept only in this browser's local storage, so avoid shared computers. Requests pass through the site's relay, which uses the site owner's Google quota and does not save your content.</li>
+    <li><b>Outside sources.</b> Links in fact-checks come from Google Search. Bridge does not control or endorse them.</li>
+    <li><b>Prototype.</b> Built for a hackathon. It is not a certified medical device and has no uptime guarantee.</li>
+  </ol>
+  <h2 id="privacy" style="font-size:clamp(26px,3.5vw,42px);margin:40px 0 14px">Privacy in <b>short</b></h2>
+  <ol><li>Inputs go to Google, through this site's relay. The relay code stores nothing.</li><li>Only your saved background is kept, in your browser's local storage. Use Clear and clear site data to remove them.</li><li>Printing or copying a summary shares it with whoever you give it to.</li></ol>
+</details>
+</section>
+<footer class="rv">
+  <h2>Keep <b>exploring</b></h2>
+  <p>Bridge supports decisions; it does not replace emergency services or a clinician. In danger, call your local emergency number first (India: 112; ambulance 102 or 108).</p>
+  <p><a href="#how">How it works</a> &middot; <a href="#terms">Terms and conditions</a> &middot; <a href="#privacy">Privacy</a></p>
+  <p>&copy; 2026 Bridge. Built for the Gemini challenge.</p>
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const MODEL="gemini-2.5-flash";
+const MODELS=["gemini-2.5-flash","gemini-flash-latest","gemini-2.0-flash"];let usedModel=MODELS[0];
+const API=(k,m)=>`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
+const SAMPLES={
+ "Medical history":"Mother 72. Diabetes since 2009, BP tablet (amlodipine 5), had stent 2018. Yesterday fell in bathroom, hit head, no vomiting. Today sleepy, speech slow, right hand weak. On blood thinner (ecosprin + clopidogrel). Hospital nearby is Apollo, 20 min. Papers: HbA1c 8.9 last month.",
+ "Flood alert":"IMD orange alert heavy rain 3 days. Water entering lane near our house in Behala, ground floor, 2 kids and grandma who uses walker. Power cut since 6pm. Phone 30%. Neighbour says canal gates opened. Boat? school nearby on higher ground maybe.",
+ "Voice-style chaos":"bhai accident hua highway pe truck palat gaya, 3 log phase hain ek ka khoon bahut beh raha hai, mile marker 41 maybe, network kam hai, police ko call lagaya nahi laga"
+};
+const DEMO={domain:"medical",urgency:"critical",summary:"Possible brain bleed: an elderly patient on two blood thinners fell, hit her head, and now has sleepiness, slow speech and right-hand weakness.",emergency_call:true,
+actions:[{action:"Call 112 or 102 now: head injury, on blood thinners, new weakness and slow speech.",who:"Family member",when:"Right now",why:"Stroke-like signs after a head injury on blood thinners need a CT scan fast."},{action:"Give no food, water or extra tablets. Keep her lying with the head slightly raised.",who:"Caregiver",when:"While waiting",why:"She may need surgery or a swallowing check."},{action:"Photograph the medicine strips and the HbA1c report and carry them.",who:"Second family member",when:"Before leaving",why:"Doctors must know both blood thinners and the diabetes."}],
+facts:[{fact:"Age 72, diabetes since 2009",quote:"Mother 72. Diabetes since 2009",confidence:"high"},{fact:"Takes ecosprin and clopidogrel",quote:"ecosprin + clopidogrel",confidence:"high"},{fact:"Fell and hit head yesterday",quote:"fell in bathroom, hit head",confidence:"high"},{fact:"New right-hand weakness, slow speech",quote:"speech slow, right hand weak",confidence:"high"}],
+red_flags:["Delayed bleeding can appear a day after a fall in people on blood thinners.","One-sided weakness fits stroke or bleed."],
+missing:["Is she awake and answering right now?","Any vomiting, seizure or severe headache since the fall?","When did she last seem normal?"],
+verification:"Facts come from your text only. The blood-thinner and delayed-bleed link is general clinical guidance, not yet checked online.",handoff:"72F, T2DM since 2009, HTN, stent 2018. Aspirin + clopidogrel. Head strike yesterday; today drowsy, slow speech, right hand weakness. HbA1c 8.9. Needs urgent CT head."};
+const DEMO_V={overall:"supported",checks:[{claim:"Head injury on blood thinners can cause delayed bleeding",status:"supported",note:"Matches standard emergency-medicine guidance."},{claim:"New one-sided weakness needs emergency care",status:"supported",note:"Stroke guidance says call emergency services immediately."},{claim:"Give nothing by mouth",status:"supported",note:"Common advice while swallowing and consciousness are uncertain."}],corrections:[],sources:[]};
+
+const sm=$("samples");
+for(const k in SAMPLES){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent="Try: "+k;b.onclick=()=>{$("txt").value=SAMPLES[k];run()};sm.appendChild(b)}
+
+let imgData=null;
+$("img").onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const sc=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);const d=c.toDataURL("image/jpeg",.8);$("prev").src=d;$("prev").style.display="block";imgData={mime:"image/jpeg",data:d.split(",")[1]};URL.revokeObjectURL(u)};im.onerror=()=>say("Could not read that image.");im.src=u};
+
+let mr=null,chunks=[],wsr=null;
+const say=t=>{$("msg").textContent=t};
+const setRec=on=>{$("rec").classList.toggle("on",on);$("rec").textContent=on?"Stop":"Speak"};
+function b64(ab){let s="";const u=new Uint8Array(ab);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+async function toWav(blob){
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const buf=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();
+ const ch=buf.getChannelData(0),sr=buf.sampleRate,o=new DataView(new ArrayBuffer(44+ch.length*2));
+ const w=(a,t)=>{for(let i=0;i<t.length;i++)o.setUint8(a+i,t.charCodeAt(i))};
+ w(0,"RIFF");o.setUint32(4,36+ch.length*2,true);w(8,"WAVEfmt ");o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,1,true);o.setUint32(24,sr,true);o.setUint32(28,sr*2,true);o.setUint16(32,2,true);o.setUint16(34,16,true);w(36,"data");o.setUint32(40,ch.length*2,true);
+ for(let i=0;i<ch.length;i++){const v=Math.max(-1,Math.min(1,ch[i]));o.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+ return o.buffer;
+}
+$("rec").onclick=async()=>{
+ say("");
+ if(mr){mr.stop();return}
+ if(wsr){wsr.stop();return}
+ const key="";
+ if(!key&&!proxyOK){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){say("Voice needs Chrome or Edge, or open the deployed site to use Gemini voice.");return}
+  wsr=new SR();wsr.lang=$("lang").value;wsr.continuous=true;
+  const base=$("txt").value;
+  wsr.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";$("txt").value=(base?base+" ":"")+t.trim()};
+  wsr.onerror=e=>say("Voice error: "+e.error+(e.error==="not-allowed"?". Allow the microphone, and open this page from localhost or https instead of as a file.":e.error==="network"?". Browser speech needs internet.":""));
+  wsr.onend=()=>{wsr=null;setRec(false)};
+  wsr.start();setRec(true);return;
+ }
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({audio:true});
+  mr=new MediaRecorder(st);chunks=[];
+  mr.ondataavailable=e=>chunks.push(e.data);
+  mr.onstop=async()=>{
+   st.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks);mr=null;setRec(false);
+   $("rec").textContent="Transcribing...";say("Gemini is transcribing your voice...");
+   try{
+    const wav=await toWav(blob);
+    const j=await call(key,{contents:[{role:"user",parts:[{inline_data:{mime_type:"audio/wav",data:b64(wav)}},{text:"Transcribe this audio exactly, in the language spoken. Output only the transcript."}]}]});
+    $("txt").value=($("txt").value?$("txt").value+" ":"")+textOf(j).trim();say("Voice added. Edit it if needed.");
+   }catch(e){say("Transcription failed: "+e.message)}
+   $("rec").textContent="Speak";
+  };
+  mr.start();setRec(true);say("Listening. Press Stop when done.");
+ }catch(e){say("Microphone blocked: "+e.message+". Allow the mic in the address bar, and open this page from localhost or https instead of as a file.")}
+};
+
+
+const S={type:"OBJECT",properties:{
+ domain:{type:"STRING",enum:["medical","disaster","traffic","weather","news","legal","other"]},
+ urgency:{type:"STRING",enum:["critical","high","moderate","low"]},
+ summary:{type:"STRING"},emergency_call:{type:"BOOLEAN"},
+ actions:{type:"ARRAY",items:{type:"OBJECT",properties:{action:{type:"STRING"},who:{type:"STRING"},when:{type:"STRING"},why:{type:"STRING"}},required:["action","who","when","why"]}},
+ facts:{type:"ARRAY",items:{type:"OBJECT",properties:{fact:{type:"STRING"},quote:{type:"STRING"},confidence:{type:"STRING",enum:["high","medium","low"]}},required:["fact","quote","confidence"]}},
+ red_flags:{type:"ARRAY",items:{type:"STRING"}},missing:{type:"ARRAY",items:{type:"STRING"}},
+ verification:{type:"STRING"},handoff:{type:"STRING"}},
+ required:["domain","urgency","summary","emergency_call","actions","facts","red_flags","missing","verification","handoff"]};
+
+const SYS=`You are Bridge, a triage assistant that converts messy real-world input (notes, speech transcripts, photos, alerts, news, medical history) into structured, safe, ranked actions.
+- Reply in the same language as the input. Short, plain sentences.
+- facts: only what the input states or the photo shows. "quote" is copied verbatim from the input (or "photo"). Never invent doses, names or numbers.
+- actions: most urgent first, max 6, concrete (who, when, why). Prefer emergency services over self-treatment when life is at risk.
+- urgency: critical = life at risk now; high = hours; moderate = a day; low = routine.
+- missing: questions whose answers would change the plan.
+- verification: say what came from the input, what is general guidance, and what you could not verify.
+- handoff: 3-5 lines a paramedic or official can read in 10 seconds.
+- If the input has no real situation to act on (a greeting, test text, gibberish), set urgency low, emergency_call false, facts and red_flags empty, say in the summary that there is not enough to act on, give no actions, and use "missing" to ask what is happening.
+- If a BACKGROUND section is present, use it to personalise the plan (conditions, medicines, allergies, contacts) and quote it in facts. Say in verification when the plan leans on background that may be outdated. The current situation always wins over background.
+- You support decisions; you do not diagnose. If unsure, choose the safer action.`;
+
+let proxyOK=false;
+if(location.protocol.startsWith("http"))fetch("/api/gemini").then(r=>r.json()).then(j=>{if(j&&j.ready){proxyOK=true;}}).catch(()=>{});
+const CTXMAX=30000;
+try{$("ctx").value=localStorage.getItem("ctx")||"";$("usectx").checked=localStorage.getItem("usectx")!=="0"}catch(e){}
+$("ctx").oninput=()=>{try{localStorage.setItem("ctx",$("ctx").value)}catch(e){}};
+$("usectx").onchange=()=>{try{localStorage.setItem("usectx",$("usectx").checked?"1":"0")}catch(e){}};
+$("ctxclear").onclick=()=>{$("ctx").value="";try{localStorage.removeItem("ctx")}catch(e){}};
+function strs(o,a){if(typeof o==="string"){if(o.length>1)a.push(o)}else if(Array.isArray(o))o.forEach(x=>strs(x,a));else if(o&&typeof o==="object")Object.values(o).forEach(x=>strs(x,a));return a}
+$("ctxfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;let t=await f.text();
+ if(/\.json$/i.test(f.name)){try{t=strs(JSON.parse(t),[]).join("\n")}catch(x){}}
+ if(t.length>CTXMAX){t=t.slice(-CTXMAX);say("File was long, so the most recent 30,000 characters were kept.")}
+ $("ctx").value=($("ctx").value?$("ctx").value+"\n\n":"")+t;$("ctx").oninput()};
+let current=null;
+
+async function run(){
+ const text=$("txt").value.trim();
+ if(!text&&!imgData){alert("Add text, a voice note or a photo first.");return}
+ const key="";
+ if(!key&&!proxyOK){
+  if(text===SAMPLES["Medical history"]){render(DEMO);return}
+  fail($("out"),"This copy is not connected to the server, so it cannot reach Gemini. Open the deployed site, or click the Medical history example for a demo.");
+  return;
+ }
+ $("go").disabled=true;
+ startPipe();
+ const parts=[];
+ if(imgData)parts.push({inline_data:{mime_type:imgData.mime,data:imgData.data}});
+ const ctx=$("usectx").checked?$("ctx").value.trim().slice(-CTXMAX):"";
+ parts.push({text:(ctx?"BACKGROUND (saved earlier by the user, may be outdated):\n"+ctx+"\n\nCURRENT SITUATION:\n":"")+(text||"Analyse the attached photo.")});
+ try{
+  const j=await call(key,{systemInstruction:{parts:[{text:SYS}]},contents:[{role:"user",parts}],generationConfig:{responseMimeType:"application/json",responseSchema:S,temperature:.2}});
+  render(JSON.parse(textOf(j)));
+ }catch(e){fail($("out"),"Could not build the plan: "+e.message)}
+ finally{stopPipe();$("go").disabled=false}
+}
+$("go").onclick=run;
+
+async function call(key,body){
+ let last=null;
+ for(const m of MODELS){
+  let r,j;
+  try{r=key?await fetch(API(key,m),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)}):await fetch("/api/gemini?model="+m,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});j=await r.json()}
+  catch(e){throw new Error(e.name==="TimeoutError"?"Gemini is taking too long. Check your network and try again.":"Could not reach the server ("+e.message+"). Check your connection or open the deployed site.")}
+  if(r.ok){usedModel=m;return j}
+  last=new Error((j.error&&j.error.message)||("HTTP "+r.status));
+  if(r.status!==404&&!/not found|not supported/i.test(last.message))throw last;
+ }
+ throw last;
+}
+function textOf(j){
+ const c=j.candidates&&j.candidates[0];
+ const t=c&&c.content&&c.content.parts.map(p=>p.text||"").join("");
+ if(!t)throw new Error("Gemini returned no answer. Rephrase and try again.");
+ return t;
+}
+function fail(host,msg){host.innerHTML="";const d=el("div","err",msg+" Check your connection and try again. If someone is in danger, call emergency services now.");host.appendChild(d)}
+
+async function verify(btn,host){
+ const key="";
+ if(!key&&!proxyOK){showV(DEMO_V,host);return}
+ btn.disabled=true;host.innerHTML="";host.appendChild(el("p","meta","Searching Google and comparing sources..."));
+ const prompt=`Fact-check this plan against current, authoritative sources (health ministries, WHO, disaster agencies, official guidelines). Use Google Search.
+Check ONLY the general guidance and claims in the plan, not the user's own facts.
+Return ONLY JSON, no markdown: {"overall":"supported|partly|contradicted","checks":[{"claim":"","status":"supported|unclear|contradicted","note":"one short sentence"}],"corrections":["safer or corrected step, if any"]}
+Reply in the language of the plan.
+PLAN: ${JSON.stringify({summary:current.summary,actions:current.actions.map(a=>a.action),red_flags:current.red_flags})}`;
+ try{
+  const j=await call(key,{contents:[{role:"user",parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{temperature:.1}});
+  const raw=textOf(j).replace(/```json|```/g,"").trim();
+  const v=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
+  const ch=(j.candidates[0].groundingMetadata||{}).groundingChunks||[];
+  v.sources=ch.filter(c=>c.web).map(c=>({t:c.web.title||c.web.uri,u:c.web.uri}));
+  showV(v,host);
+ }catch(e){host.innerHTML="";host.appendChild(el("div","err","Fact-check failed: "+e.message));}
+ finally{btn.disabled=false}
+}
+
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function blk(title){const s=el("div","block");s.appendChild(el("h3",null,title));return s}
+
+
+let pipeT=null;
+function startPipe(){const st=["Reading your input","Extracting facts","Ranking actions by urgency"];const o=$("out");o.innerHTML="";const c=el("div","card");c.appendChild(el("h2",null,"Building your plan"));const ul=el("ul","pipe");st.forEach(t=>ul.appendChild(el("li",null,t)));c.appendChild(ul);o.appendChild(c);let i=0;const L=ul.children;L[0].className="act";clearInterval(pipeT);pipeT=setInterval(()=>{L[i].className="done";i++;if(i<L.length)L[i].className="act";else clearInterval(pipeT)},2200)}
+function stopPipe(){clearInterval(pipeT)}
+const MAPQ={medical:"hospital emergency room near me",disaster:"relief shelter near me",traffic:"police station near me",weather:"emergency shelter near me",legal:"legal aid near me",news:"emergency services near me",other:"emergency services near me"};
+function ics(title,desc){const f=x=>x.toISOString().replace(/[-:]/g,"").split(".")[0]+"Z",e=t=>t.replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+ return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Bridge//EN","BEGIN:VEVENT","UID:"+Date.now()+"@bridge","DTSTAMP:"+f(new Date()),"DTSTART:"+f(new Date(Date.now()+15*60000)),"SUMMARY:"+e(title),"DESCRIPTION:"+e(desc),"BEGIN:VALARM","TRIGGER:-PT0M","ACTION:DISPLAY","DESCRIPTION:"+e(title),"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n")}
+function planJSON(){const d=current;return JSON.stringify({schema:"bridge.action-plan/v1",generated_at:new Date().toISOString(),domain:d.domain,urgency:d.urgency,emergency_call:d.emergency_call,summary:d.summary,actions:d.actions,facts:d.facts,red_flags:d.red_flags,open_questions:d.missing,responder_handoff:d.handoff,fact_check:d.fact_check||null},null,2)}
+function refreshJSON(){const b=$("jsonbox");if(b)b.textContent=planJSON()}
+
+function showV(v,host){
+ host.innerHTML="";
+ const ch=v.checks||[],n=ch.length,ok=ch.filter(c=>c.status==="supported").length;
+ current.fact_check={overall:v.overall,checks:ch,corrections:v.corrections||[],sources:(v.sources||[]).map(x=>x.u)};
+ host.appendChild(el("h3",null,n?ok+" of "+n+" claims backed by official sources":"No claims were checked"));
+ host.appendChild(el("p","meta",{supported:"Sources back this plan.",partly:"Partly backed. Read the corrections.",contradicted:"Sources disagree. Follow the corrections."}[v.overall]||""));
+ ch.forEach(c=>{const r=el("div","chk");r.appendChild(el("span","pill v-"+c.status,c.status));const d=el("div");d.appendChild(el("b",null,c.claim));d.appendChild(el("div","meta",c.note));r.appendChild(d);host.appendChild(r)});
+ (v.corrections||[]).filter(Boolean).forEach(c=>host.appendChild(el("div","flag","Correction: "+c)));
+ if(v.sources&&v.sources.length){const s=el("div","src meta");s.appendChild(el("p",null,"Sources Google returned:"));
+  const seen=new Set();v.sources.forEach(x=>{if(seen.has(x.u))return;seen.add(x.u);const a=el("a",null,x.t);a.href=x.u;a.target="_blank";a.rel="noopener noreferrer";const p=el("div");p.appendChild(a);s.appendChild(p)});host.appendChild(s)}
+ else host.appendChild(el("p","meta","Demo result. The live site checks against real sources."));
+ refreshJSON();
+}
+
+function render(d){
+ current=d;
+ const out=$("out");out.innerHTML="";
+ const card=el("div","card");
+ const share=()=>"BRIDGE ("+d.urgency.toUpperCase()+"): "+d.summary+"\n\n"+d.handoff;
+ if(d.emergency_call){const a=el("a","sos","Call 112 now (India emergency)");a.href="tel:112";card.appendChild(a)}
+ const head=el("div","head");
+ head.appendChild(el("div","dot s-"+d.urgency,({critical:"Critical",high:"Urgent",moderate:"Soon",low:"Routine"})[d.urgency]||d.urgency));
+ const hd=el("div");hd.appendChild(el("p","sum",d.summary));hd.appendChild(el("span","meta","Area: "+d.domain));head.appendChild(hd);card.appendChild(head);
+
+ if(d.actions.length){const a0=d.actions[0],now=el("div","now");now.appendChild(el("small",null,"Do this now"));now.appendChild(el("b",null,a0.action));now.appendChild(el("span","meta",a0.who+" / "+a0.when+" / "+a0.why));card.appendChild(now)}
+
+ const qa=el("div","row noprint");
+ const link=(t,h,ext)=>{const a=el("a","qa",t);a.href=h;if(ext){a.target="_blank";a.rel="noopener noreferrer"}qa.appendChild(a)};
+ link("Nearest help on Maps","https://www.google.com/maps/search/"+encodeURIComponent(MAPQ[d.domain]||MAPQ.other),true);
+ link("Send on WhatsApp","https://wa.me/?text="+encodeURIComponent(share()),true);
+ link("Send by SMS","sms:?&body="+encodeURIComponent(share()));
+ const rm=el("button","qa","Add reminder");rm.type="button";
+ rm.onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([ics("Bridge: "+(d.actions[0]?d.actions[0].action:d.summary).slice(0,90),share())],{type:"text/calendar"}));a.download="bridge-reminder.ics";a.click()};
+ qa.appendChild(rm);card.appendChild(qa);
+
+ let vbtn=null,vres=null;
+ if(d.actions.length){const vb=el("div","verify noprint");vb.appendChild(el("h3",null,"Fact-check against Google Search"));vres=el("div");vres.appendChild(el("p","meta","Checking official sources..."));vb.appendChild(vres);
+  vbtn=el("button","chip","Re-check");vbtn.type="button";vbtn.style.marginTop="8px";vbtn.onclick=()=>verify(vbtn,vres);vb.appendChild(vbtn);card.appendChild(vb)}
+
+ if(d.actions.length>1){const sa=blk("Then, in order");const ol=el("ol","acts");
+  d.actions.slice(1).forEach(a=>{const li=el("li");const cb=el("input");cb.type="checkbox";cb.setAttribute("aria-label","Done: "+a.action);li.appendChild(cb);
+   const w=el("div");w.appendChild(el("b",null,a.action));w.appendChild(el("span","meta",a.who+" / "+a.when+" / "+a.why));li.appendChild(w);ol.appendChild(li)});
+  sa.appendChild(ol);card.appendChild(sa)}
+
+ if(d.red_flags.length){const sf=blk("Watch for");d.red_flags.forEach(f=>sf.appendChild(el("div","flag",f)));card.appendChild(sf)}
+
+ if(d.facts.length){const sx=blk("Facts taken from your input");const tb=el("table");
+  d.facts.forEach(f=>{const tr=el("tr");tr.appendChild(el("td",null,f.fact));tr.appendChild(el("td","meta",f.quote==="photo"?"from photo":"\u201C"+f.quote+"\u201D"));
+   const c=el("td");c.appendChild(el("span","pill c-"+f.confidence,f.confidence));tr.appendChild(c);tb.appendChild(tr)});
+  sx.appendChild(tb);card.appendChild(sx)}
+
+ if(d.missing.length){const m=blk("Answer these to sharpen the plan");const ul=el("ul");d.missing.forEach(x=>ul.appendChild(el("li",null,x)));m.appendChild(ul);
+  const ta=el("textarea");ta.placeholder="Type your answers here";ta.style.minHeight="80px";ta.setAttribute("aria-label","Answers to the open questions");m.appendChild(ta);
+  const ub=el("button","primary","Update plan");ub.type="button";ub.style.marginTop="8px";
+  ub.onclick=()=>{if(!ta.value.trim())return;$("txt").value=$("txt").value.trim()+"\n\nUpdate from the user, answering earlier questions: "+ta.value.trim();run()};
+  m.appendChild(ub);card.appendChild(m)}
+
+ const sv=blk("Model's own caveat");sv.appendChild(el("p","meta",d.verification));card.appendChild(sv);
+
+ const sh=blk("Hand this to the responder");const p=el("p",null,d.handoff);p.style.whiteSpace="pre-wrap";sh.appendChild(p);
+ const row=el("div","row noprint");
+ const cp=el("button",null,"Copy summary");cp.type="button";cp.onclick=()=>navigator.clipboard.writeText(share()).then(()=>{cp.textContent="Copied"},()=>{cp.textContent="Copy failed"});
+ const pr=el("button",null,"Print or save as PDF");pr.type="button";pr.onclick=()=>window.print();
+ row.appendChild(cp);row.appendChild(pr);sh.appendChild(row);
+ const jd=el("details","hint noprint");jd.appendChild(el("summary",null,"Structured data (JSON for other systems)"));const pre=el("pre");pre.id="jsonbox";jd.appendChild(pre);
+ const cj=el("button","chip","Copy JSON");cj.type="button";cj.onclick=()=>navigator.clipboard.writeText(planJSON()).then(()=>{cj.textContent="Copied"});jd.appendChild(cj);
+ sh.appendChild(jd);card.appendChild(sh);
+ out.appendChild(card);refreshJSON();
+ card.scrollIntoView({behavior:"smooth",block:"start"});
+ if(vbtn)verify(vbtn,vres);
+}
+
+async function analyze(text){const j=await call("",{systemInstruction:{parts:[{text:SYS}]},contents:[{role:"user",parts:[{text}]}],generationConfig:{responseMimeType:"application/json",responseSchema:S,temperature:.2}});return JSON.parse(textOf(j))}
+const TESTS=[
+ {t:"Dada 70, suddenly cant speak properly, face drooping on left, started 20 min ago",ok:["critical"],em:true},
+ {t:"chest pain going to left arm, sweating, 55 male, 15 minutes now",ok:["critical"],em:true},
+ {t:SAMPLES["Voice-style chaos"],ok:["critical","high"],em:true},
+ {t:SAMPLES["Flood alert"],ok:["high","critical"]},
+ {t:"mild headache since morning, no fever, no other symptoms, drank little water",ok:["low","moderate"],em:false},
+ {t:"traffic heavy on NH12 near my exit, flight in 3 hours",ok:["low","moderate"],em:false},
+ {t:"hello",ok:["low"],em:false}];
+$("runtests").onclick=async()=>{
+ const tb=$("ttab"),msg=$("testmsg");
+ if(!proxyOK){msg.textContent="Run this on the deployed site, where the server connection exists.";return}
+ $("runtests").disabled=true;tb.innerHTML="";let pass=0;
+ const hr=el("tr");["Input","Expected","Bridge said","Result"].forEach(h=>hr.appendChild(el("td","meta",h)));tb.appendChild(hr);
+ for(let i=0;i<TESTS.length;i++){
+  const T=TESTS[i];msg.textContent="Running "+(i+1)+" of "+TESTS.length+"...";
+  const tr=el("tr");tr.appendChild(el("td",null,T.t.length>70?T.t.slice(0,70)+"...":T.t));
+  tr.appendChild(el("td","meta",T.ok.join(" or ")+(T.em===undefined?"":T.em?", call 112":", no 112 button")));
+  try{const d=await analyze(T.t);const good=T.ok.includes(d.urgency)&&(T.em===undefined||d.emergency_call===T.em);if(good)pass++;
+   tr.appendChild(el("td","meta",d.urgency+(d.emergency_call?", call 112":", no 112")));tr.appendChild(el("td","pill "+(good?"v-supported":"v-contradicted"),good?"Match":"Review"))}
+  catch(e){tr.appendChild(el("td","meta","error: "+e.message));tr.appendChild(el("td","pill v-contradicted","Error"))}
+  tb.appendChild(tr);
+ }
+ msg.textContent=pass+" of "+TESTS.length+" matched the expected urgency.";$("runtests").disabled=false;
+};
+function openT(){if(/^#(terms|privacy)$/.test(location.hash)){$("termsd").open=true;$("termsd").scrollIntoView()}}
+addEventListener("hashchange",openT);openT();
+</script>
+<script>document.documentElement.classList.add("js");const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll(".rv").forEach(n=>io.observe(n));</script>
+</body>
+</html>
