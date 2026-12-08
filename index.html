@@ -254,6 +254,8 @@ $("rec").onclick=async()=>{
  if(mr){mr.stop();return}
  if(wsr){wsr.stop();return}
  const key="";
+ await proxyReady;
+ if(!proxyOK)await checkProxy();
  if(!key&&!proxyOK){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){say("Voice needs Chrome or Edge, or open the deployed site to use Gemini voice.");return}
@@ -306,7 +308,18 @@ const SYS=`You are Bridge, a triage assistant that converts messy real-world inp
 - You support decisions; you do not diagnose. If unsure, choose the safer action.`;
 
 let proxyOK=false;
-if(location.protocol.startsWith("http"))fetch("/api/gemini").then(r=>r.json()).then(j=>{if(j&&j.ready){proxyOK=true;}}).catch(()=>{});
+async function checkProxy(){
+ if(proxyOK)return true;
+ if(!location.protocol.startsWith("http"))return false;
+ try{
+  const r=await fetch("/api/gemini");
+  const j=await r.json();
+  if(j&&j.ready){proxyOK=true;return true;}
+ }catch(e){}
+ return false;
+}
+const proxyReady=checkProxy();
+
 const CTXMAX=30000;
 try{$("ctx").value=localStorage.getItem("ctx")||"";$("usectx").checked=localStorage.getItem("usectx")!=="0"}catch(e){}
 $("ctx").oninput=()=>{try{localStorage.setItem("ctx",$("ctx").value)}catch(e){}};
@@ -323,6 +336,8 @@ async function run(){
  const text=$("txt").value.trim();
  if(!text&&!imgData){alert("Add text, a voice note or a photo first.");return}
  const key="";
+ await proxyReady;
+ if(!proxyOK)await checkProxy();
  if(!key&&!proxyOK){
   if(text===SAMPLES["Medical history"]){render(DEMO);return}
   fail($("out"),"This copy is not connected to the server, so it cannot reach Gemini. Open the deployed site, or click the Medical history example for a demo.");
@@ -364,6 +379,8 @@ function fail(host,msg){host.innerHTML="";const d=el("div","err",msg+" Check you
 
 async function verify(btn,host){
  const key="";
+ await proxyReady;
+ if(!proxyOK)await checkProxy();
  if(!key&&!proxyOK){showV(DEMO_V,host);return}
  btn.disabled=true;host.innerHTML="";host.appendChild(el("p","meta","Searching Google and comparing sources..."));
  const prompt=`Fact-check this plan against current, authoritative sources (health ministries, WHO, disaster agencies, official guidelines). Use Google Search.
@@ -478,6 +495,8 @@ const TESTS=[
  {t:"hello",ok:["low"],em:false}];
 $("runtests").onclick=async()=>{
  const tb=$("ttab"),msg=$("testmsg");
+ await proxyReady;
+ if(!proxyOK)await checkProxy();
  if(!proxyOK){msg.textContent="Run this on the deployed site, where the server connection exists.";return}
  $("runtests").disabled=true;tb.innerHTML="";let pass=0;
  const hr=el("tr");["Input","Expected","Bridge said","Result"].forEach(h=>hr.appendChild(el("td","meta",h)));tb.appendChild(hr);
