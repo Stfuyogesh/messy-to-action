@@ -2,7 +2,7 @@
 // Set GEMINI_API_KEY in Vercel > Project > Settings > Environment Variables.
 const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (req.method === "GET") return res.status(200).json({ ready: !!key });
   if (req.method !== "POST") return res.status(405).json({ error: { message: "POST only." } });
@@ -22,4 +22,4 @@ export default async function handler(req, res) {
   } catch (e) {
     res.status(502).json({ error: { message: "Relay could not reach Google: " + e.message } });
   }
-}
+};
