@@ -214,8 +214,8 @@ button{min-height:44px}
 
 <script>
 const $=id=>document.getElementById(id);
-const MODEL="gemini-2.5-flash";
-const MODELS=["gemini-2.5-flash","gemini-flash-latest","gemini-2.0-flash"];let usedModel=MODELS[0];
+const MODEL="gemini-3.5-flash-lite";
+const MODELS=["gemini-3.5-flash-lite","gemini-4-hydrogen","gemini-3.8-flash","gemini-3.6-flash"];let usedModel=MODELS[0];
 const API=(k,m)=>`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 const SAMPLES={
  "Medical history":"Mother 72. Diabetes since 2009, BP tablet (amlodipine 5), had stent 2018. Yesterday fell in bathroom, hit head, no vomiting. Today sleepy, speech slow, right hand weak. On blood thinner (ecosprin + clopidogrel). Hospital nearby is Apollo, 20 min. Papers: HbA1c 8.9 last month.",
@@ -359,13 +359,26 @@ $("go").onclick=run;
 
 async function call(key,body){
  let last=null;
- for(const m of MODELS){
-  let r,j;
-  try{r=key?await fetch(API(key,m),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)}):await fetch("/api/gemini?model="+m,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});j=await r.json()}
-  catch(e){throw new Error(e.name==="TimeoutError"?"Gemini is taking too long. Check your network and try again.":"Could not reach the server ("+e.message+"). Check your connection or open the deployed site.")}
-  if(r.ok){usedModel=m;return j}
-  last=new Error((j.error&&j.error.message)||("HTTP "+r.status));
-  if(r.status!==404&&!/not found|not supported/i.test(last.message))throw last;
+ const dead=new Set(),delays=[2000,4000];
+ for(let round=0;round<=delays.length;round++){
+  for(const m of MODELS){
+   if(dead.has(m))continue;
+   let r,j={};
+   try{
+    r=key?await fetch(API(key,m),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)}):await fetch("/api/gemini?model="+m,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
+    const raw=await r.text();
+    try{j=JSON.parse(raw)}catch(x){}
+   }catch(e){
+    throw new Error(e.name==="TimeoutError"?"Gemini is taking too long. Check your network and try again.":"Could not reach the server ("+e.message+"). Check your connection or open the deployed site.");
+   }
+   if(r.ok){usedModel=m;return j}
+   last=new Error((j.error&&j.error.message)||("HTTP "+r.status));
+   if(r.status===404||/not found|not supported/i.test(last.message)){dead.add(m);continue}
+   const retryable=[429,500,502,503,504].includes(r.status)||/high demand|overloaded|unavailable|rate limit|quota/i.test(last.message);
+   if(!retryable)throw last;
+  }
+  if(dead.size===MODELS.length)break;
+  if(round<delays.length)await new Promise(ok=>setTimeout(ok,delays[round]));
  }
  throw last;
 }
@@ -481,7 +494,6 @@ function render(d){
  sh.appendChild(jd);card.appendChild(sh);
  out.appendChild(card);refreshJSON();
  card.scrollIntoView({behavior:"smooth",block:"start"});
- if(vbtn)verify(vbtn,vres);
 }
 
 async function analyze(text){const j=await call("",{systemInstruction:{parts:[{text:SYS}]},contents:[{role:"user",parts:[{text}]}],generationConfig:{responseMimeType:"application/json",responseSchema:S,temperature:.2}});return JSON.parse(textOf(j))}
